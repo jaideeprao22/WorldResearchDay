@@ -454,6 +454,7 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
   .welcome h1 {font-size:14.9vw}
   .welcome>p {font-size:.94rem}
   .date-line {font-size:.62rem}
+  .date-line span {width:18px}
   .welcome .actions {gap:8px}
   .welcome .btn {font-size:.79rem;padding:11px 12px;gap:6px}
   .waiting .opening::before,.waiting .opening::after {display:none}

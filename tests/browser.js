@@ -67,6 +67,7 @@ try {
   assert.match(await body(user),/Opens on/);
   state.now=LAUNCH;
   await user.waitForSelector('#post-form');
+  assert.equal(await user.locator('.hero .date-line').textContent(),'Celebrated every year on 31 Dec');
   console.log('Open tab switched from the notice at launch without a manual refresh');
   await inspect(user,'Mobile home');
   const form=user.locator('#post-form');
@@ -213,6 +214,9 @@ try {
     for(const w of [320,360,390,430,600,768,880,1024,1280,1440]) {
       await user.setViewportSize({width:w,height:w>760?900:780});
       await fit(user,path+' at '+w);
+      if(path==='/') assert.ok(await user.locator('.date-line').evaluate(el=>
+        el.clientHeight<=Math.ceil(parseFloat(getComputedStyle(el).lineHeight))
+      ),'Annual date wrapped at '+w);
     }
     if (['/','/privacy','/declaration'].includes(path)) await inspect(user,path);
   }
