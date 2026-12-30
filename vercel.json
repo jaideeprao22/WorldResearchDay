@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "regions": ["bom1"],
+  "outputDirectory": "public",
+  "installCommand": "npm ci --omit=dev --no-audit --no-fund",
+  "functions": {
+    "api/site.js": {
+      "maxDuration": 30,
+      "includeFiles": "lib/**"
+    }
+  },
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {"key":"Cache-Control", "value":"public, max-age=3600, must-revalidate"},
+        {"key":"X-Content-Type-Options", "value":"nosniff"},
+        {"key":"X-Robots-Tag", "value":"noindex"}
+      ]
+    }
+  ],
+  "rewrites": [
+    {"source": "/((?!assets/|api/).*)", "destination": "/api/site"}
+  ]
+}
