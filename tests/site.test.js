@@ -251,7 +251,13 @@ test('Five slots, plain wording, no early access, one vote, no late vote, only t
   await db.vote(2026,ids[1],'third');
   assert.equal((await db.ballot(2026)).total,3);
   await db.voting(2026,false);
-  assert.doesNotMatch((await read('/vote')).body,/Version 1/);
+  const december=(await read('/vote')).body;
+  assert.doesNotMatch(december,/Version 1/);
+  assert.match(december,/Voting opens in January 2027/);
+  f.state.now=Date.parse('2027-01-25T12:00:00Z');
+  const january=(await read('/vote')).body;
+  assert.doesNotMatch(january,/Version 1/);
+  assert.match(january,/Voting has closed/);
   await assert.rejects(db.vote(2026,ids[2],'late'),{status:409});
   await assert.rejects(db.shortlist(2026,ids[0],'Changed after votes'),{status:409});
   await assert.rejects(db.choose(2026,ids[1]),{status:409});
@@ -318,4 +324,22 @@ test('The pre-launch readiness check returns no data and creates no records',asy
   for(const name of ['wrd_posts','wrd_ballots','wrd_votes','wrd_limits']) {
     assert.deepEqual(await f.query('SELECT * FROM '+name),[]);
   }
+});
+test('A form sent without JavaScript preserves the draft during an outage and allows retry',async()=>{
+  const send=browser();
+  const ticket=field((await send('/')).body,'ticket');
+  f.state.now+=3500;
+  f.state.offline=true;
+  const data={...requestData,ticket,finding:'Plain <text> and content',first_name:'Mira'};
+  const r=await send('/submit',{data});
+  assert.equal(r.status,503);
+  assert.match(r.body,/Please try again later/);
+  assert.match(r.body,/Plain &lt;text&gt; and content/);
+  assert.ok(!r.body.includes('Plain <text>'));
+  assert.match(r.body,/name="consent" value="yes" checked required/);
+  assert.match(r.body,/value="IN" selected/);
+  assert.equal(field(r.body,'ticket'),ticket);
+  f.state.offline=false;
+  assert.equal((await send('/submit',{data})).status,201);
+  assert.equal((await db.all()).length,1);
 });

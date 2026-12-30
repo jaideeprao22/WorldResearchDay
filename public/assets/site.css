@@ -44,7 +44,8 @@ sup a {color:inherit}
 section[id],h2[id],li[id],#question {scroll-margin-top:22px}
 ul,ol {padding-left:1.35em}
 .wrap {max-width:calc(1120px + 2 * var(--gutter));margin-inline:auto;padding-inline:var(--gutter);width:100%}
-.section {padding-block:clamp(80px,9.5vw,152px)}
+.section {--section-pad:clamp(80px,9.5vw,152px);padding-block:var(--section-pad)}
+.section[id] {scroll-margin-top:calc(32px - var(--section-pad))}
 .narrow {max-width:calc(755px + 2 * var(--gutter))}
 .sr,.trap,.skip:not(:focus) {position:absolute!important;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;padding:0;border:0}
 .skip:focus {position:fixed;top:14px;left:14px;z-index:99;background:white;color:#10111d;padding:12px}
@@ -385,7 +386,7 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
   .waiting .welcome {top:38%}
   .waiting .opening::before,.waiting .opening::after {width:18px}
   .waiting .byline {font-size:.96rem}
-  .section {padding-block:76px}
+  .section {--section-pad:76px}
   h1 {font-size:clamp(3.1rem,11.6vw,4.3rem)}
   h2 {font-size:clamp(2.6rem,10.2vw,3.7rem);line-height:1.07}
   .lead-split,.examples,.feature {grid-template-columns:1fr}
@@ -494,10 +495,24 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 .journey picture,.journey img,.journey video {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .journey video {opacity:0}
 .journey video.started {opacity:1}
-.movie-control {position:absolute;bottom:19px;right:19px;background-color:#05061575}
+.movie-control {position:absolute;bottom:19px;right:19px;background-color:#050615ca}
+.movie-control:hover {background-color:#050615e6}
+.movie-control:focus-visible {outline:3px solid white;box-shadow:0 0 0 9px #060711c9}
 .movie-control:not(.playing) .pause,.movie-control.playing .play {display:none}
 @media(max-width:690px) {
   .journey {aspect-ratio:1.36}
-  .journey img,.journey video {object-position:43% 50%}
+  .journey img,.journey video {object-position:50% 50%}
   .movie-control {right:12px;bottom:12px}
+}
+.retry {padding-top:100px}
+@media (scripting:none) {
+  html {scroll-behavior:auto}
+  .manuscript,.meter,.mobile-nav,.link-button,[data-sql] {display:none}
+}
+@media (scripting:none) and (max-width:875px) {
+  .mast {position:relative;top:auto!important;padding-top:14px}
+  .nav {display:block;padding:14px 18px}
+  .links {display:flex;flex-flow:row wrap;gap:6px 16px;padding:8px 0 0}
+  .links .declaration {padding:0;border:0;background:none}
+  .interior {padding-top:62px}
 }
