@@ -95,6 +95,29 @@ test('The revised declaration is linked, with the corrected example and eight so
   assert.ok(home.includes("I am 18 or older, or a parent or teacher is posting with me"));
 });
 
+test('The local preview serves seekable clips for large and small screens',async()=>{
+  const home=(await browser()('/')).body;
+  const paths=Array.from(home.matchAll(/data-(?:clip|small)="(\/assets\/[^"]+\.mp4)"/g),m=>m[1]);
+  assert.equal(new Set(paths).size,2);
+  for(const path of paths) {
+    const url=f.base+path;
+    const meta=await fetch(url,{method:'HEAD'});
+    const size=Number(meta.headers.get('content-length'));
+    assert.equal(meta.headers.get('content-type'),'video/mp4');
+    assert.equal(meta.headers.get('accept-ranges'),'bytes');
+    assert.ok(size>1000);
+    for(const [range,start,end] of [['0-127',0,127],['-12',size-12,size-1],[(size-7)+'-',size-7,size-1]]) {
+      const r=await fetch(url,{headers:{range:'bytes='+range}});
+      assert.equal(r.status,206);
+      assert.equal(r.headers.get('content-range'),`bytes ${start}-${end}/${size}`);
+      assert.equal((await r.arrayBuffer()).byteLength,end-start+1);
+    }
+    const pastEnd=await fetch(url,{headers:{range:'bytes='+size+'-'}});
+    assert.equal(pastEnd.status,416);
+    assert.equal(pastEnd.headers.get('content-range'),'bytes */'+size);
+  }
+});
+
 test('Annual archives use the Indian calendar, keeping the December vote available into January',()=>{
   assert.deepEqual(calendar(Date.parse('2026-12-31T18:29:59Z')),{year:2026,season:2026,years:[2026]});
   assert.deepEqual(calendar(Date.parse('2026-12-31T18:30:00Z')),{year:2027,season:2026,years:[2027,2026]});

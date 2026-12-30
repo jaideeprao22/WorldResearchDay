@@ -496,6 +496,7 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 .journey picture,.journey img,.journey video {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .journey video {opacity:0}
 .journey video.started {opacity:1}
+.rider-area {position:absolute;inset:52% 25% 18% 35%;pointer-events:none}
 .movie-control {position:absolute;bottom:19px;right:19px;background-color:#050615ca}
 .movie-control:hover {background-color:#050615e6}
 .movie-control:focus-visible {outline:3px solid white;box-shadow:0 0 0 9px #060711c9}

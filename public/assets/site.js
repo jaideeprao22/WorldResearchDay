@@ -214,11 +214,11 @@ if (movie) {
   const motionControl=document.querySelector('.motion');
   const connection=navigator.connection;
   const savingData=()=>connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
-  let manualPause=false, failed=false;
+  let onScreen=false, manualPause=false, failed=false;
   function playRide() {
     if(failed) return;
     if(!movie.hasAttribute('src')) {
-      const compact=innerWidth<=720||savingData()||connection?.effectiveType==='3g';
+      const compact=matchMedia('(max-width:720px), (pointer:coarse) and (max-height:540px)').matches||savingData()||connection?.effectiveType==='3g';
       movie.src=compact&&movie.dataset.small?movie.dataset.small:movie.dataset.clip;
     }
     movie.muted=true;
@@ -229,9 +229,6 @@ if (movie) {
     toggle.setAttribute('aria-label',movie.ended?'Replay the ride':movie.paused?'Play the ride':'Pause the ride');
   }
   function followVisibility() {
-    // The rider crosses the lower part of the frame. Wait for that area to be visible.
-    const box=movie.getBoundingClientRect();
-    const onScreen=box.height>0&&box.top+box.height*.9<=innerHeight&&box.top+box.height*.56>=0;
     if(!onScreen||document.hidden) movie.pause();
     else if(!movie.ended&&!manualPause&&!prefersStill.matches&&!savingData()&&!motionControl?.classList.contains('paused')) playRide();
   }
@@ -257,7 +254,11 @@ if (movie) {
   prefersStill.addEventListener?.('change',()=>prefersStill.matches?movie.pause():followVisibility());
   connection?.addEventListener?.('change',()=>savingData()?movie.pause():followVisibility());
   if('IntersectionObserver' in window) {
-    new IntersectionObserver(followVisibility,{threshold:Array.from({length:21},(_,i)=>i/20)}).observe(movie);
+    // On a landscape phone the rider can be fully visible while the video is taller than the screen.
+    new IntersectionObserver(entries=>{
+      onScreen=entries.at(-1).intersectionRatio>=.99;
+      followVisibility();
+    },{threshold:[0,.99]}).observe(document.querySelector('.rider-area'));
   }
   document.addEventListener('visibilitychange',followVisibility);
   toggle.hidden=false;
