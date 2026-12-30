@@ -105,18 +105,29 @@ if (form) {
   }
   form.addEventListener('input',updateDraft);
   updateDraft();
-  function ask() {
+  function reveal(hash) {
+    const panel=byId(hash.slice(1))?.closest('.take-part > details');
+    if(panel) panel.open=true;
+  }
+  function followLink() {
+    reveal(location.hash);
     if (location.hash!=='#question') return;
     if (form.hidden) { location.href='/?again=1#question'; return; }
     f.nominated.checked=true;
     question.focus({preventScroll:true});
     question.scrollIntoView({block:'center'});
   }
-  window.addEventListener('hashchange',ask);
-  window.addEventListener('load',ask,{once:true});
-  document.querySelectorAll('[data-ask]').forEach(link=>link.addEventListener('click',()=>{
-    if(location.hash==='#question') ask();
-  }));
+  window.addEventListener('hashchange',followLink);
+  window.addEventListener('load',followLink,{once:true});
+  reveal(location.hash);
+  // Open the panel before the browser positions the fragment, even on a repeat visit.
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href*="#"]');
+    if(!link || !link.hash || link.origin!==location.origin || link.pathname!==location.pathname ||
+        e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    reveal(link.hash);
+    if(link.hash===location.hash) followLink();
+  });
   byId('copy-post').addEventListener('click',async()=>{
     const value=draft();
     if(!value) { copyFeedback.textContent='Write something first.'; f.finding.focus(); return; }
@@ -209,7 +220,9 @@ window.addEventListener('pageshow',event=>{
 });
 const movie=document.querySelector('.journey video');
 if (movie) {
+  const scene=movie.closest('.journey');
   const toggle=document.querySelector('.movie-control');
+  const screenButton=scene.querySelector('.movie-screen');
   const prefersStill=matchMedia('(prefers-reduced-motion: reduce)');
   const motionControl=document.querySelector('.motion');
   const connection=navigator.connection;
@@ -226,25 +239,61 @@ if (movie) {
   }
   function buttonState() {
     toggle.classList.toggle('playing',!movie.paused);
-    toggle.setAttribute('aria-label',movie.ended?'Replay the ride':movie.paused?'Play the ride':'Pause the ride');
+    toggle.setAttribute('aria-label',movie.paused?'Play the ride':'Pause the ride');
   }
   function followVisibility() {
     if(!onScreen||document.hidden) movie.pause();
-    else if(!movie.ended&&!manualPause&&!prefersStill.matches&&!savingData()&&!motionControl?.classList.contains('paused')) playRide();
+    else if(!manualPause&&!prefersStill.matches&&!savingData()&&!motionControl?.classList.contains('paused')) playRide();
   }
   toggle.addEventListener('click',()=>{
     manualPause=!movie.paused;
     if(manualPause) movie.pause();
     else playRide();
   });
-  movie.addEventListener('playing',()=>{movie.classList.add('started');buttonState();});
-  movie.addEventListener('pause',buttonState);
-  movie.addEventListener('ended',buttonState);
+  // The first frame sits underneath. Blend back to it briefly before the native loop.
+  let lastFrame;
+  function softenLoop() {
+    if(movie.paused) return;
+    const remaining=movie.duration-movie.currentTime;
+    movie.style.opacity=remaining<.44 ? String(Math.max(0,remaining/.44)) : '';
+    lastFrame=movie.requestVideoFrameCallback(softenLoop);
+  }
+  movie.addEventListener('playing',()=>{
+    movie.classList.add('started');
+    buttonState();
+    if(movie.requestVideoFrameCallback && !prefersStill.matches) {
+      if(lastFrame!=null) movie.cancelVideoFrameCallback(lastFrame);
+      softenLoop();
+    }
+  });
+  movie.addEventListener('pause',()=>{
+    if(lastFrame!=null) movie.cancelVideoFrameCallback(lastFrame);
+    movie.style.opacity='';
+    buttonState();
+  });
   movie.addEventListener('error',()=>{
     failed=true;
-    toggle.hidden=true;
+    toggle.hidden=screenButton.hidden=true;
+    movie.style.opacity='';
     movie.classList.remove('started');
   });
+  if (document.fullscreenEnabled && scene.requestFullscreen) {
+    screenButton.hidden=false;
+    screenButton.addEventListener('click',async()=>{
+      try {
+        if(document.fullscreenElement===scene) await document.exitFullscreen();
+        else await scene.requestFullscreen();
+      } catch { screenButton.hidden=true; }
+    });
+    document.addEventListener('fullscreenchange',()=>{
+      const full=document.fullscreenElement===scene;
+      screenButton.setAttribute('aria-label',full?'Exit fullscreen':'Enter fullscreen');
+      if(!full) screenButton.focus({preventScroll:true});
+    });
+  } else if(movie.webkitEnterFullscreen) {
+    movie.addEventListener('loadedmetadata',()=>{screenButton.hidden=!movie.webkitSupportsFullscreen;});
+    screenButton.addEventListener('click',()=>movie.webkitEnterFullscreen());
+  }
   // The sky control updates its state at the target, before the click bubbles here.
   document.addEventListener('click',event=>{
     if(!motionControl?.contains(event.target)) return;
@@ -254,11 +303,10 @@ if (movie) {
   prefersStill.addEventListener?.('change',()=>prefersStill.matches?movie.pause():followVisibility());
   connection?.addEventListener?.('change',()=>savingData()?movie.pause():followVisibility());
   if('IntersectionObserver' in window) {
-    // On a landscape phone the rider can be fully visible while the video is taller than the screen.
     new IntersectionObserver(entries=>{
-      onScreen=entries.at(-1).intersectionRatio>=.99;
+      onScreen=entries.at(-1).intersectionRatio>=.15;
       followVisibility();
-    },{threshold:[0,.99]}).observe(document.querySelector('.rider-area'));
+    },{threshold:[0,.15]}).observe(scene);
   }
   document.addEventListener('visibilitychange',followVisibility);
   toggle.hidden=false;

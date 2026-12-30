@@ -46,3 +46,7 @@ Use Node.js 24. Run `npm ci`, then `npm test` and `npm run test:browser`. The la
 ## Text and artwork
 
 See [LICENSE](LICENSE). The public guide follows the revised founding declaration, DOI [10.5281/zenodo.25782548](https://doi.org/10.5281/zenodo.25782548). The illustrative scenes are original and do not identify study participants. The local font assets use Manrope and display instances of Source Serif 4 with their OFL notices.
+
+The home page draws a rotating globe with WebGL. Coastlines, urban areas and city locations come from [Natural Earth](https://www.naturalearthdata.com/). Elevations come from [SRTM15+](https://doi.org/10.1029/2019EA000658) by Tozer and colleagues, using the [Generic Mapping Tools 6 arc-minute grid](https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html). The lights and weather are illustrative. The browser loads all textures and media from this site.
+
+The globe and the muted cycling film pause out of view. Reduced motion and data saving keep the still images until a visitor chooses to play the film. A still globe is also available when WebGL is unavailable.

@@ -58,7 +58,7 @@ try {
   const cookie=(await owner.context().cookies()).find(c=>c.name==='__Host-wrd-admin');
   assert.ok(cookie?.httpOnly && cookie.secure && cookie.sameSite==='Strict');
   await owner.getByText('Private preview',{exact:false}).first().click();
-  await owner.waitForSelector('#post-form');
+  await owner.waitForSelector('#post-form',{state:'attached'});
   await user.reload();
   assert.doesNotMatch(await body(user),/Write your post/);
   console.log('Private preview isolated, password cookie secure');
@@ -66,11 +66,14 @@ try {
   await user.reload();
   assert.match(await body(user),/Opens on/);
   state.now=LAUNCH;
-  await user.waitForSelector('#post-form');
+  await user.waitForSelector('#post-form',{state:'attached'});
   assert.equal(await user.locator('.hero .date-line').textContent(),'Celebrated every year on 31 Dec');
   console.log('Open tab switched from the notice at launch without a manual refresh');
   await inspect(user,'Mobile home');
+  assert.ok(await user.evaluate(()=>document.documentElement.scrollHeight<4*innerHeight),
+    'Collapsed home should fit in four phone screens');
   const form=user.locator('#post-form');
+  assert.ok(await form.isHidden());
   assert.equal(await form.locator('input:checked').count(),0);
   await user.keyboard.press('Tab');
   assert.equal(await user.evaluate(()=>document.activeElement.textContent.trim()),'Skip to content');
@@ -81,8 +84,25 @@ try {
   assert.equal(await user.locator('#menu').getAttribute('aria-expanded'),'true');
   await user.keyboard.press('Escape');
   assert.equal(await user.locator('#menu').getAttribute('aria-expanded'),'false');
+  await user.locator('.hero a[href="/#write"]').click();
+  await form.waitFor();
+  assert.ok(!await user.isChecked('[name=nominated]'));
+  await user.locator('.take-part summary').first().click();
+  assert.ok(await form.isHidden());
+  await user.locator('.ride-caption a').click();
+  await user.locator('#examples').waitFor();
+  assert.match(await body(user),/100 medical students/);
+  await user.locator('#menu').click();
+  await user.getByRole('link',{name:'Join in',exact:true}).click();
+  await user.locator('#join').waitFor();
+  const school=user.locator('#join details').nth(1);
+  const indicator=()=>school.locator('summary').evaluate(s=>getComputedStyle(s,'::after').content);
+  assert.match(await indicator(),/\+/);
+  await school.locator('summary').click();
+  assert.match(await indicator(),/−/);
   await user.locator('a[data-ask]').first().click();
   await user.waitForFunction(()=>document.activeElement.id==='question');
+  await inspect(user,'Open post form');
   assert.ok(await user.isChecked('[name=nominated]'));
   const question='Would a morning walk change sleep quality?';
   const finding='I compared two walking routes.';
@@ -222,29 +242,58 @@ try {
   }
   console.log('Load more and 60 responsive page checks passed');
   const ride=await newView(390,844);
+  ride.setDefaultTimeout(14000);
   await ride.goto(base+'/#about');
   const movie=ride.locator('.journey video');
   await ride.locator('.journey img').evaluate(img=>img.decode());
+  assert.equal(await ride.locator('canvas.earth').count(),0);
   assert.equal(await movie.getAttribute('src'),null,'Reduced motion keeps the still image');
   await click(ride,'Play the ride');
   await ride.waitForFunction(()=>document.querySelector('video').currentTime>0);
-  assert.ok(await movie.evaluate(v=>v.muted && v.playsInline && v.currentSrc.endsWith('-small.mp4')));
+  assert.ok(await movie.evaluate(v=>v.muted && v.playsInline && v.currentSrc.endsWith(v.dataset.small)));
   await click(ride,'Pause the ride');
   assert.ok(await movie.evaluate(v=>v.paused));
-  await ride.setViewportSize({width:915,height:360});
-  await ride.goto(base+'/');
+  // A fresh document clears the manual video pause from the reduced-motion check.
+  await ride.goto(base+'/?view=home');
   await ride.emulateMedia({reducedMotion:'no-preference'});
+  if (await ride.evaluate(()=>!!document.createElement('canvas').getContext('webgl'))) {
+    const globe=ride.locator('canvas.earth');
+    const angle=()=>globe.evaluate(canvas=>{
+      const gl=canvas.getContext('webgl');
+      const program=gl.getParameter(gl.CURRENT_PROGRAM);
+      return gl.getUniform(program,gl.getUniformLocation(program,'turn'));
+    });
+    await globe.waitFor();
+    const initial=await angle();
+    await ride.waitForTimeout(450);
+    assert.notEqual(await angle(),initial,'The Earth rotates on its own');
+    await click(ride,'Pause motion');
+    const paused=await angle();
+    await ride.waitForTimeout(300);
+    assert.equal(await angle(),paused);
+    await click(ride,'Play motion');
+    await ride.waitForTimeout(450);
+    assert.notEqual(await angle(),paused);
+    console.log('Earth rotation, pause and resume passed');
+  }
   assert.equal(await movie.getAttribute('src'),null,'No movie download at the top of the page');
-  await ride.locator('.rider-area').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}));
+  await ride.setViewportSize({width:915,height:360});
+  await movie.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
   await ride.waitForFunction(()=>document.querySelector('video').currentTime>0);
-  assert.ok(await movie.evaluate(v=>v.clientHeight>innerHeight && !v.paused));
+  assert.ok(await movie.evaluate(v=>v.clientHeight===innerHeight && v.clientWidth===innerWidth && v.loop && !v.paused));
   await movie.evaluate(v=>{v.currentTime=v.duration-.25});
-  await click(ride,'Replay the ride');
-  await ride.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused && v.currentTime<2});
+  await ride.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused && !v.seeking && v.currentTime>.05 && v.currentTime<2});
+  if(await ride.evaluate(()=>document.fullscreenEnabled)) {
+    await click(ride,'Enter fullscreen');
+    await ride.waitForFunction(()=>document.fullscreenElement?.classList.contains('journey'));
+    assert.ok(await ride.locator('.ride-caption').isHidden());
+    await click(ride,'Exit fullscreen');
+    await ride.waitForFunction(()=>!document.fullscreenElement);
+  }
   await ride.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await ride.waitForFunction(()=>document.querySelector('video').paused);
   await ride.close();
-  console.log('Reduced motion, phone playback, landscape autoplay, replay and pause on scroll passed');
+  console.log('Reduced motion, phone playback, landscape autoplay, fullscreen, loop and pause on scroll passed');
   const simple=await browser.newPage({javaScriptEnabled:false,viewport:{width:360,height:740}});
   simple.setDefaultTimeout(12000);
   await simple.goto(base+'/#write');
