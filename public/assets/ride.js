@@ -14,6 +14,42 @@ function bloom(color) {
   return tile;
 }
 
+// Drifting mist is denser where the valley narrows. Bake the fine variations
+// into a small transparent strip once. Only the offset changes during the ride.
+function valleyMist() {
+  const width=400,height=188;
+  const sheet=document.createElement('canvas');
+  sheet.width=width;
+  sheet.height=height;
+  const pen=sheet.getContext('2d');
+  const pixels=pen.createImageData(width,height);
+  const bell=n=>Math.exp(-n*n);
+  const mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t);
+  let seed=713;
+  const pattern=new Float32Array(256*80);
+  for(let i=0;i<pattern.length;i++)pattern[i]=(seed=seed*16807%2147483647)/2147483647;
+  function noise(x,y){
+    const u=x%1,v=y%1,i=Math.floor(x)+Math.floor(y)*256;
+    return mix(mix(pattern[i],pattern[i+1],u),mix(pattern[i+256],pattern[i+257],u),v);
+  }
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const u=x/width,v=y/height,i=4*(y*width+x);
+    const valley=bell((u-.52)/.324);
+    const level=v-.536-.071*valley;
+    const wisp=.59*noise(u*7,v*14)+.28*noise(u*17,v*31)+.13*noise(u*49,v*65);
+    const warmth=bell(level/.1);
+    const vapour=bell((level+.026+.11*(wisp-.5))/.062);
+    const depth=.024+.035*bell((v-.39)/.35)+.069*bell(level/.16);
+    const fog=depth*(.64+.62*wisp)+vapour*(.022+.205*wisp*wisp);
+    pixels.data[i]=171+69*warmth;
+    pixels.data[i+1]=194+20*warmth;
+    pixels.data[i+2]=226-40*warmth;
+    pixels.data[i+3]=255*fog;
+  }
+  pen.putImageData(pixels,0,0);
+  return (ctx,phase)=>ctx.drawImage(sheet,26+8*Math.sin(phase),0,width-52,height,0,0,W,H);
+}
+
 // Anchor small points of light to bright stars and individual blades of grass.
 // Every oscillation completes an integer number of cycles per pass.
 function meadow(image) {
@@ -43,10 +79,21 @@ function meadow(image) {
         size:(sky?14:11)+19*rand(),frequency:2+Math.floor(9*rand()),seed:circle*rand()});
     }
   }
+  // Keep some fine detail by blending a softly focused copy into the existing
+  // trail layer. Both the downsampling and the blend happen just once.
+  const soft=document.createElement('canvas');
+  soft.width=Math.round(W/3);
+  soft.height=Math.round(H/3);
+  const lens=soft.getContext('2d');
+  lens.imageSmoothingQuality='high';
+  lens.drawImage(image,0,0,soft.width,soft.height);
   p.clearRect(0,0,W,H);
+  p.globalAlpha=.53;
+  p.drawImage(soft,0,0,W,H);
+  p.globalAlpha=1;
   drawTrail(p);
   return (ctx,phase)=>{
-    ctx.drawImage(texture,0,541,W,H-541,0,541,W,H-541);
+    ctx.drawImage(texture,0,0);
     ctx.save();
     ctx.globalCompositeOperation='lighter';
     for(const p of lights){
@@ -63,11 +110,13 @@ function meadow(image) {
 export function renderer(canvas,image) {
   const ctx=canvas.getContext('2d');
   const field=meadow(image);
+  const mist=valleyMist();
   const rider=createCyclist();
   return seconds=>{
-    const t=seconds%DURATION;
+    const t=seconds%DURATION,phase=circle*t/DURATION;
     ctx.clearRect(0,0,W,H);
-    field(ctx,circle*t/DURATION);
+    field(ctx,phase);
+    mist(ctx,phase);
     rider(ctx,t);
   };
 }

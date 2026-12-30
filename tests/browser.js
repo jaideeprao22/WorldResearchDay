@@ -269,16 +269,26 @@ try {
   const frozen=await sample();
   await ride.waitForTimeout(280);
   assert.equal(await sample(),frozen);
-  const seam=await scene.evaluate(async c=>{
-    const {renderer}=await import('/assets/ride.js?v=8');
+  const loop=await scene.evaluate(async c=>{
+    const {renderer}=await import('/assets/ride.js?v=9');
     const {DURATION}=await import('/assets/cyclist.js?v=8');
     const draw=renderer(c,document.querySelector('.journey img'));
+    // Sample the left slope away from the rider, the trail and the stars.
+    const veil=()=>c.getContext('2d').getImageData(30,440,210,75).data;
     draw(0);
     const start=c.toDataURL();
+    const first=veil();
+    draw(DURATION/4);
+    const next=veil();
     draw(DURATION);
-    return start===c.toDataURL();
+    return {
+      seamless:start===c.toDataURL(),
+      drifts:first.some((value,i)=>Math.abs(value-next[i])>2),
+      translucent:first.every((value,i)=>i%4!==3 || value>0 && value<255)
+    };
   });
-  assert.ok(seam,'The entire scene repeats without a cut');
+  assert.ok(loop.seamless,'The entire scene repeats without a cut');
+  assert.ok(loop.drifts && loop.translucent,'The slope is visible through moving mist');
   // A fresh document clears the manual pause from the previous check.
   await ride.goto(base+'/?view=home');
   await ride.emulateMedia({reducedMotion:'no-preference'});

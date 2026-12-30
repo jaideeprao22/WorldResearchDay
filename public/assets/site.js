@@ -220,7 +220,7 @@ window.addEventListener('pageshow',event=>{
 });
 const journey=document.querySelector('.journey');
 if(journey) {
-  import('/assets/ride.js?v=8').then(({startRide})=>startRide(journey)).catch(()=>{
+  import('/assets/ride.js?v=9').then(({startRide})=>startRide(journey)).catch(()=>{
     // If drawing or loading fails the text, picture and navigation still work.
     journey.querySelector('canvas').hidden=true;
     for(const button of journey.querySelectorAll('.movie-actions button'))button.hidden=true;
