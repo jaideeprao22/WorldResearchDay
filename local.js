@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {createApp} from './lib/app.js';
 
-const types={css:'text/css', js:'text/javascript', woff2:'font/woff2', webp:'image/webp',svg:'image/svg+xml',txt:'text/plain'};
+const types={css:'text/css',js:'text/javascript',woff2:'font/woff2',webp:'image/webp',mp4:'video/mp4',svg:'image/svg+xml',txt:'text/plain'};
 export function localServer(options) {
   const app=createApp(options);
   return createServer(async(req,res)=>{

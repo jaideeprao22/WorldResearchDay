@@ -263,6 +263,7 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 .pager {text-align:center;margin:46px auto}
 .pager:empty {margin:0}
 .voteform h2,.chosen h2 {margin-bottom:20px}
+.ballot>.panel+.chosen {margin-top:28px}
 .voteform fieldset {margin:26px 0 15px;border-top:1px solid var(--edge)}
 .choice {align-items:center;gap:16px;padding:22px 0;border-bottom:1px solid var(--edge);font-size:1.08rem}
 .choice small {color:var(--gold);margin-left:auto;white-space:nowrap;align-self:center}

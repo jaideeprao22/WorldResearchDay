@@ -140,6 +140,20 @@ test('Repeated incorrect passwords are limited without storing the network addre
   assert.equal((await send('/admin/login',{data:{password:f.env.ADMIN_PASSWORD},headers})).status,303);
 });
 
+test('A protected setup link returns to the SQL box after sign-in',async()=>{
+  const read=browser();
+  const locked=await read('/admin?tab=setup');
+  assert.match(locked.body,/action="\/admin\/login\?tab=setup"/);
+  assert.doesNotMatch(locked.body,/CREATE TABLE/);
+  const data={password:f.env.ADMIN_PASSWORD};
+  const login=await read('/admin/login?tab=setup',{data});
+  assert.equal(login.headers.get('location'),'/admin?tab=setup');
+  const setup=await read(login.headers.get('location'));
+  assert.match(setup.body,/CREATE TABLE IF NOT EXISTS wrd_votes/);
+  const unlisted=await browser()('/admin/login?tab=unlisted',{data});
+  assert.equal(unlisted.headers.get('location'),'/admin');
+});
+
 test('Form enforces consent, nomination, length, privacy, start time, honeypot, browser limit and retries',async()=>{
   const send=browser();
   const payload={...requestData,ticket:field((await send('/')).body,'ticket')};
@@ -267,6 +281,13 @@ test('Five slots, plain wording, no early access, one vote, no late vote, only t
   assert.match(result,/Version 0/);
   assert.match(result,/Study result text/);
   assert.doesNotMatch(result,/Version 1/);
+  f.state.now=Date.parse('2027-12-31T00:01:00+05:30');
+  const nextDay=(await read('/vote')).body;
+  assert.match(nextDay,/Voting opens in January 2028/);
+  assert.match(nextDay,/Study result text/);
+  assert.doesNotMatch(nextDay,/Version 1/);
+  assert.doesNotMatch((await read('/vote?year=2027')).body,/Study result text/);
+  assert.match((await read('/vote?year=2026')).body,/Study result text/);
   await db.moderate(ids[0],'hide');
   assert.doesNotMatch((await read('/vote')).body,/Study result text|Version 0/);
   await db.moderate(ids[0],'delete');

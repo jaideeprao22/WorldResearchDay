@@ -211,12 +211,16 @@ const movie=document.querySelector('.journey video');
 if (movie) {
   const toggle=document.querySelector('.movie-control');
   const prefersStill=matchMedia('(prefers-reduced-motion: reduce)');
-  let manualPause=false, onScreen=false, failed=false;
-  let motionOff=false;
-  try { motionOff=sessionStorage.getItem('wrd-motion')==='off'; } catch {}
+  const motionControl=document.querySelector('.motion');
+  const connection=navigator.connection;
+  const savingData=()=>connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
+  let manualPause=false, failed=false;
   function playRide() {
     if(failed) return;
-    if(!movie.hasAttribute('src')) movie.src=movie.dataset.clip;
+    if(!movie.hasAttribute('src')) {
+      const compact=innerWidth<=720||savingData()||connection?.effectiveType==='3g';
+      movie.src=compact&&movie.dataset.small?movie.dataset.small:movie.dataset.clip;
+    }
     movie.muted=true;
     movie.play().catch(()=>{});
   }
@@ -225,8 +229,11 @@ if (movie) {
     toggle.setAttribute('aria-label',movie.ended?'Replay the ride':movie.paused?'Play the ride':'Pause the ride');
   }
   function followVisibility() {
+    // The rider crosses the lower part of the frame. Wait for that area to be visible.
+    const box=movie.getBoundingClientRect();
+    const onScreen=box.height>0&&box.top+box.height*.9<=innerHeight&&box.top+box.height*.56>=0;
     if(!onScreen||document.hidden) movie.pause();
-    else if(!movie.ended&&!manualPause&&!prefersStill.matches&&!navigator.connection?.saveData&&!motionOff) playRide();
+    else if(!movie.ended&&!manualPause&&!prefersStill.matches&&!savingData()&&!motionControl?.classList.contains('paused')) playRide();
   }
   toggle.addEventListener('click',()=>{
     manualPause=!movie.paused;
@@ -241,16 +248,16 @@ if (movie) {
     toggle.hidden=true;
     movie.classList.remove('started');
   });
-  document.querySelector('.motion')?.addEventListener('click',()=>{
-    motionOff=document.querySelector('.motion').classList.contains('paused');
-    if(motionOff) movie.pause();
+  // The sky control updates its state at the target, before the click bubbles here.
+  document.addEventListener('click',event=>{
+    if(!motionControl?.contains(event.target)) return;
+    if(motionControl.classList.contains('paused')) movie.pause();
+    else followVisibility();
   });
-  prefersStill.addEventListener?.('change',()=>{if(prefersStill.matches) movie.pause();});
+  prefersStill.addEventListener?.('change',()=>prefersStill.matches?movie.pause():followVisibility());
+  connection?.addEventListener?.('change',()=>savingData()?movie.pause():followVisibility());
   if('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry])=>{
-      onScreen=entry.intersectionRatio>=.35;
-      followVisibility();
-    },{threshold:[0,.35]}).observe(movie);
+    new IntersectionObserver(followVisibility,{threshold:Array.from({length:21},(_,i)=>i/20)}).observe(movie);
   }
   document.addEventListener('visibilitychange',followVisibility);
   toggle.hidden=false;
