@@ -218,108 +218,11 @@ if(pager) pager.addEventListener('click',async e=>{
 window.addEventListener('pageshow',event=>{
   if(event.persisted && document.querySelector('.private, .admin')) location.reload();
 });
-const movie=document.querySelector('.journey video');
-if (movie) {
-  const scene=movie.closest('.journey');
-  const toggle=document.querySelector('.movie-control');
-  const screenButton=scene.querySelector('.movie-screen');
-  const prefersStill=matchMedia('(prefers-reduced-motion: reduce)');
-  const connection=navigator.connection;
-  const savingData=()=>connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
-  let onScreen=false, manualPause=false, failed=false;
-  const mayStart=()=>!manualPause&&!prefersStill.matches&&!savingData()&&!document.hidden;
-  function playRide() {
-    if(failed || !movie.paused) return;
-    movie.defaultMuted=movie.muted=movie.playsInline=true;
-    movie.autoplay=mayStart();
-    if(!movie.hasAttribute('src')) {
-      const compact=matchMedia('(max-width:720px), (pointer:coarse) and (max-height:540px)').matches||savingData()||connection?.effectiveType==='3g';
-      movie.poster=scene.querySelector('img').currentSrc;
-      movie.src=compact&&movie.dataset.small?movie.dataset.small:movie.dataset.clip;
-    }
-    movie.play().catch(buttonState);
-  }
-  function buttonState() {
-    toggle.classList.toggle('playing',!movie.paused);
-    toggle.setAttribute('aria-label',movie.paused?'Play the ride':'Pause the ride');
-  }
-  function followVisibility() {
-    movie.autoplay=onScreen && mayStart();
-    if(!onScreen||document.hidden) movie.pause();
-    else if(movie.autoplay) playRide();
-  }
-  toggle.addEventListener('click',()=>{
-    manualPause=!movie.paused;
-    if(manualPause) {movie.autoplay=false;movie.pause();}
-    else playRide();
+const journey=document.querySelector('.journey');
+if(journey) {
+  import('/assets/ride.js?v=8').then(({startRide})=>startRide(journey)).catch(()=>{
+    // If drawing or loading fails the text, picture and navigation still work.
+    journey.querySelector('canvas').hidden=true;
+    for(const button of journey.querySelectorAll('.movie-actions button'))button.hidden=true;
   });
-  // The first frame sits underneath. Blend back to it briefly before the native loop.
-  let lastFrame;
-  function softenLoop() {
-    if(movie.paused) return;
-    const remaining=movie.duration-movie.currentTime;
-    movie.style.opacity=remaining<.44 ? String(Math.max(0,remaining/.44)) : '';
-    lastFrame=movie.requestVideoFrameCallback(softenLoop);
-  }
-  movie.addEventListener('playing',()=>{
-    movie.classList.add('started');
-    buttonState();
-    if(movie.requestVideoFrameCallback && !prefersStill.matches) {
-      if(lastFrame!=null) movie.cancelVideoFrameCallback(lastFrame);
-      softenLoop();
-    }
-  });
-  movie.addEventListener('pause',()=>{
-    if(lastFrame!=null) movie.cancelVideoFrameCallback(lastFrame);
-    movie.style.opacity='';
-    buttonState();
-  });
-  movie.addEventListener('error',()=>{
-    failed=true;
-    toggle.hidden=screenButton.hidden=true;
-    movie.style.opacity='';
-    movie.classList.remove('started');
-  });
-  if (document.fullscreenEnabled && scene.requestFullscreen) {
-    screenButton.hidden=false;
-    screenButton.addEventListener('click',async()=>{
-      try {
-        if(document.fullscreenElement===scene) await document.exitFullscreen();
-        else await scene.requestFullscreen();
-      } catch { screenButton.hidden=true; }
-    });
-    document.addEventListener('fullscreenchange',()=>{
-      const full=document.fullscreenElement===scene;
-      screenButton.setAttribute('aria-label',full?'Exit fullscreen':'Enter fullscreen');
-      if(!full) screenButton.focus({preventScroll:true});
-    });
-  } else if(movie.webkitEnterFullscreen) {
-    movie.addEventListener('loadedmetadata',()=>{screenButton.hidden=!movie.webkitSupportsFullscreen;});
-    screenButton.addEventListener('click',()=>movie.webkitEnterFullscreen());
-  }
-  // Keep playback independent of the globe. Let the About click start the ride
-  // during the user gesture, and retry once the browser has decoded a frame.
-  document.addEventListener('click',event=>{
-    const link=event.target.closest('a[href]');
-    if(!event.defaultPrevented && link?.hash==='#about' && mayStart()) playRide();
-  });
-  movie.addEventListener('canplay',()=>{if(onScreen && mayStart()) playRide();});
-  prefersStill.addEventListener?.('change',()=>prefersStill.matches?movie.pause():followVisibility());
-  connection?.addEventListener?.('change',()=>savingData()?movie.pause():followVisibility());
-  if('IntersectionObserver' in window) {
-    new IntersectionObserver(entries=>{
-      onScreen=entries[entries.length-1].intersectionRatio>=.02;
-      followVisibility();
-    },{threshold:[0,.02]}).observe(scene);
-  } else {
-    const check=()=>{
-      const box=scene.getBoundingClientRect();
-      onScreen=box.bottom>0 && box.top<innerHeight;
-      followVisibility();
-    };
-    window.addEventListener('scroll',check,{passive:true});
-    check();
-  }
-  document.addEventListener('visibilitychange',followVisibility);
-  toggle.hidden=false;
 }

@@ -507,10 +507,8 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 @media (max-width:690px) {.motion {bottom:27px}}
 @media print {.motion,.earth,.night,.question-art canvas {display:none}}
 .journey {position:relative;isolation:isolate;overflow:hidden;background:#070913;width:100%;height:100vh;height:100dvh;scroll-margin-top:-28px}
-.journey picture,.journey img,.journey video {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:59% 67%}
+.journey img,.journey canvas {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:56% 65%}
 .journey::after {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 55% 74% at 8% 20%,#030510e8,transparent),linear-gradient(#0607119c,transparent 25%,transparent 85%,#0607118a)}
-.journey video {opacity:0}
-.journey video.started {opacity:1}
 .ride-caption {position:absolute;z-index:1;left:max(var(--gutter),50% - 620px);top:clamp(44px,10vh,110px);max-width:min(37vw,470px);text-shadow:0 2px 16px #030513}
 .ride-caption h2 {max-width:7em;font-size:clamp(2.7rem,5.3vw,5rem)}
 .ride-caption p:not(.overline) {max-width:25em;color:#f1f0ed;margin-top:20px;font-size:clamp(1rem,1.2vw,1.15rem)}
@@ -544,7 +542,7 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 .retry {padding-top:100px}
 @media (scripting:none) {
   html {scroll-behavior:auto}
-  .manuscript,.meter,.mobile-nav,.link-button,[data-sql] {display:none}
+  .ride,.manuscript,.meter,.mobile-nav,.link-button,[data-sql] {display:none}
 }
 @media (scripting:none) and (max-width:875px) {
   .mast {position:relative;top:auto!important;padding-top:14px}

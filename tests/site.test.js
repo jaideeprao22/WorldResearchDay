@@ -1,6 +1,7 @@
 import test,{after,before,beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {posture,DURATION} from '../public/assets/cyclist.js';
 import {fixture,setupSQL} from './fixture.js';
 import {address} from '../lib/app.js';
 import {postbase,store} from '../lib/db.js';
@@ -95,27 +96,43 @@ test('The revised declaration is linked, with the corrected example and eight so
   assert.ok(home.includes("I am 18 or older, or a parent or teacher is posting with me"));
 });
 
-test('The local preview serves seekable clips for large and small screens',async()=>{
+test('The two scenes fit the byte budget without video files or the old globe picture',async()=>{
   const home=(await browser()('/')).body;
-  const paths=Array.from(home.matchAll(/data-(?:clip|small)="(\/assets\/[^"]+\.mp4)"/g),m=>m[1]);
-  assert.equal(new Set(paths).size,2);
-  for(const path of paths) {
-    const url=f.base+path;
-    const meta=await fetch(url,{method:'HEAD'});
-    const size=Number(meta.headers.get('content-length'));
-    assert.equal(meta.headers.get('content-type'),'video/mp4');
-    assert.equal(meta.headers.get('accept-ranges'),'bytes');
-    assert.ok(size>1000);
-    for(const [range,start,end] of [['0-127',0,127],['-12',size-12,size-1],[(size-7)+'-',size-7,size-1]]) {
-      const r=await fetch(url,{headers:{range:'bytes='+range}});
-      assert.equal(r.status,206);
-      assert.equal(r.headers.get('content-range'),`bytes ${start}-${end}/${size}`);
-      assert.equal((await r.arrayBuffer()).byteLength,end-start+1);
+  assert.match(home,/class="ride"/);
+  assert.doesNotMatch(home,/<video|\.mp4|\/assets\/sky(-small)?\.webp/);
+  async function total(files){
+    let bytes=0;
+    for(const file of files) {
+      const r=await fetch(f.base+'/assets/'+file);
+      assert.equal(r.status,200,file);
+      bytes+=(await r.arrayBuffer()).byteLength;
     }
-    const pastEnd=await fetch(url,{headers:{range:'bytes='+size+'-'}});
-    assert.equal(pastEnd.status,416);
-    assert.equal(pastEnd.headers.get('content-range'),'bytes */'+size);
+    return bytes;
   }
+  const ride=await total(['ride.js','cyclist.js','silver-pass.webp']);
+  const globe=await total(['earth.js','night.js','clouds.webp','lights.webp','stars.svg']);
+  assert.ok(ride<500000);
+  assert.ok(ride+globe<1000000);
+});
+
+test('The cyclist only travels forward and leaves the view before the wrap',()=>{
+  const start=posture(0);
+  assert.ok(start.z<0);
+  let previous=start.z;
+  for(let frame=1;frame<Math.round(30*DURATION);frame++){
+    const m=posture(frame/30);
+    assert.ok(m.z>previous);
+    previous=m.z;
+    const a=m.limbs[0].pedal,b=m.limbs[1].pedal;
+    assert.ok(Math.abs(Math.hypot(a[1]-b[1],a[2]-b[2])-.34)<.00001);
+  }
+  assert.equal(posture(DURATION-.01).opacity,0);
+  assert.deepEqual(posture(DURATION).bones,start.bones);
+  const size=t=>{
+    const m=posture(t);
+    return m.at([0,0,0])[1]-m.at(m.head)[1];
+  };
+  assert.ok(size(2)>240 && size(15)<20);
 });
 
 test('Annual archives use the Indian calendar, keeping the December vote available into January',()=>{

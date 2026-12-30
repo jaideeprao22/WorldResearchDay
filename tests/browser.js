@@ -244,16 +244,42 @@ try {
   const ride=await newView(390,844);
   ride.setDefaultTimeout(14000);
   await ride.goto(base+'/#about');
-  const movie=ride.locator('.journey video');
+  const scene=ride.locator('.journey canvas');
+  const playing=ride.locator('.movie-control.playing');
+  const sample=()=>scene.evaluate(c=>{
+    const data=c.getContext('2d').getImageData(650,490,555,434).data;
+    let count=0;
+    for(let i=0;i<data.length;i+=4) {
+      if(data[i+3]===255 && data[i]+data[i+1]+data[i+2]===0)count++;
+    }
+    return count;
+  });
+  await ride.locator('.movie-control').waitFor();
   await ride.locator('.journey img').evaluate(img=>img.decode());
-  assert.equal(await ride.locator('.sky img').count(),0,'No old Earth picture under the globe');
-  assert.equal(await movie.getAttribute('src'),null,'Reduced motion keeps the still image');
+  assert.equal(await ride.locator('.sky img,video').count(),0);
+  const still=await sample();
+  await ride.waitForTimeout(250);
+  assert.ok(still>0 && await sample()===still,'Reduced motion draws a stationary cyclist');
   await click(ride,'Play the ride');
-  await ride.waitForFunction(()=>document.querySelector('video').currentTime>0);
-  assert.ok(await movie.evaluate(v=>v.muted && v.playsInline && v.currentSrc.endsWith(v.dataset.small)));
+  await playing.waitFor();
+  await ride.waitForTimeout(450);
+  assert.notEqual(await sample(),still);
   await click(ride,'Pause the ride');
-  assert.ok(await movie.evaluate(v=>v.paused));
-  // A fresh document clears the manual video pause from the reduced-motion check.
+  await playing.waitFor({state:'hidden'});
+  const frozen=await sample();
+  await ride.waitForTimeout(280);
+  assert.equal(await sample(),frozen);
+  const seam=await scene.evaluate(async c=>{
+    const {renderer}=await import('/assets/ride.js?v=8');
+    const {DURATION}=await import('/assets/cyclist.js?v=8');
+    const draw=renderer(c,document.querySelector('.journey img'));
+    draw(0);
+    const start=c.toDataURL();
+    draw(DURATION);
+    return start===c.toDataURL();
+  });
+  assert.ok(seam,'The entire scene repeats without a cut');
+  // A fresh document clears the manual pause from the previous check.
   await ride.goto(base+'/?view=home');
   await ride.emulateMedia({reducedMotion:'no-preference'});
   if (await ride.evaluate(()=>!!document.createElement('canvas').getContext('webgl'))) {
@@ -277,13 +303,15 @@ try {
     await click(ride,'Pause motion');
     console.log('Earth rotation, pause and resume passed');
   }
-  assert.equal(await movie.getAttribute('src'),null,'No movie download at the top of the page');
   await ride.setViewportSize({width:915,height:360});
-  await movie.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
-  await ride.waitForFunction(()=>document.querySelector('video').currentTime>0);
-  assert.ok(await movie.evaluate(v=>v.clientHeight===innerHeight && v.clientWidth===innerWidth && v.loop && !v.paused));
-  await movie.evaluate(v=>{v.currentTime=v.duration-.25});
-  await ride.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused && !v.seeking && v.currentTime>.05 && v.currentTime<2});
+  await scene.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'start'}));
+  await playing.waitFor();
+  assert.ok(await scene.evaluate(c=>c.clientHeight===innerHeight && c.clientWidth===innerWidth));
+  await ride.waitForTimeout(1450);
+  const close=await sample();
+  await ride.waitForTimeout(1100);
+  const further=await sample();
+  assert.ok(close>further && further>0,'The cyclist starts automatically, then recedes');
   if(await ride.evaluate(()=>document.fullscreenEnabled)) {
     await click(ride,'Enter fullscreen');
     await ride.waitForFunction(()=>document.fullscreenElement?.classList.contains('journey'));
@@ -292,14 +320,15 @@ try {
     await ride.waitForFunction(()=>!document.fullscreenElement);
   }
   await ride.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-  await ride.waitForFunction(()=>document.querySelector('video').paused);
+  await playing.waitFor({state:'hidden'});
   await ride.close();
   console.log('Reduced motion, phone playback, landscape autoplay, fullscreen, loop and pause on scroll passed');
   const simple=await browser.newPage({javaScriptEnabled:false,viewport:{width:360,height:740}});
   simple.setDefaultTimeout(12000);
   await simple.goto(base+'/#write');
   assert.ok(await simple.locator('.movie-control').isHidden());
-  assert.equal(await simple.locator('.journey video').getAttribute('src'),null);
+  assert.equal(await simple.locator('.journey video').count(),0);
+  assert.ok(await simple.locator('.journey img').isVisible());
   await simple.fill('#question','How much time do we spend walking?');
   await simple.selectOption('[name=country]','IN');
   await simple.selectOption('[name=kind]','other');
