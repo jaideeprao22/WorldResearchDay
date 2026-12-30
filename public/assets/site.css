@@ -103,11 +103,16 @@ ul,ol {padding-left:1.35em}
   position:relative;isolation:isolate;overflow:hidden;background:#030514;
   height:max(735px,100vh);height:max(735px,100svh);
 }
-.sky,.sky::before,.sky::after,.sky img {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sky,.sky::before,.sky::after {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sky {z-index:-1;background:radial-gradient(ellipse at 33% 18%,#0a0f27 0%,#040616 40%,#02030d 100%)}
 .sky::before {content:"";background:url(stars.svg);background-size:910px 520px}
-.sky img {top:auto;height:72%;object-fit:cover;object-position:50% 56%;mask-image:linear-gradient(transparent 0%,black 24%)}
-.sky::after {content:"";background:linear-gradient(to bottom,#00010b15 0%,transparent 54%,transparent 83%,var(--bg) 101%)}
+.sky::after {content:"";background:linear-gradient(transparent 83%,var(--bg) 100%)}
+.quiet-sky .sky::after,.sky .rim {
+  content:"";position:absolute;top:70%;left:50%;transform:translateX(-50%);
+  width:max(154vw,120vh);height:max(154vw,120vh);border-radius:50%;
+  border-top:2px solid #bbcfff;background:linear-gradient(#22315e,#060711 12%);
+  box-shadow:0 -5px 24px #568dff8c,0 -18px 70px #5f88ff38,inset 0 6px 19px #708fff94
+}
 .welcome {width:100%;text-align:center;position:absolute;top:39.4%;left:50%;transform:translate(-50%,-50%);padding:0 20px}
 .date-line,.opening {display:flex;align-items:center;justify-content:center;gap:13px}
 .date-line {font-size:clamp(.68rem,.91vw,.8rem);letter-spacing:.21em;font-weight:700;color:#f9d3ae}
@@ -125,7 +130,6 @@ ul,ol {padding-left:1.35em}
 .waiting .opening {color:#ffe1c1;font-weight:550}
 .waiting .opening::before,.waiting .opening::after {content:"";width:40px;height:1px;background:#ffdfb75c}
 .waiting .byline {margin-top:13px;font-size:clamp(.95rem,1.18vw,1.14rem);color:#c2c6d7}
-.waiting .sky::after {background:linear-gradient(transparent 83%,#06071190)}
 
 .lead-split,.examples,.feature,.post-form-grid,.cardgrid,.admin-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .lead-split {gap:clamp(42px,7vw,112px);align-items:start}
@@ -324,7 +328,6 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 .candidate .tick {white-space:normal}
 .admin-wrap>h2 {font-size:clamp(2rem,3vw,3rem)}
 @media (min-width:1800px) {
-  .sky img {object-position:50% 53%}
   .welcome h1 {font-size:min(8.7vw,11rem)}
 }
 @media (max-width:1160px) {
@@ -379,7 +382,6 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
   .brand {font-size:1rem}
   .brand .mark {width:27px}
   .horizon {height:max(682px,100vh);height:max(682px,100svh)}
-  .sky img {height:61%;object-position:57% 54%}
   .welcome {top:39.5%;padding:0 13px}
   .welcome h1 {font-size:clamp(3.45rem,14.6vw,5.7rem);letter-spacing:-.045em;line-height:.98;white-space:normal;margin:24px auto;text-wrap:balance;max-width:7.3em}
   .welcome h1 em {white-space:nowrap}
@@ -476,10 +478,8 @@ input[type=checkbox],input[type=radio] {width:20px;height:20px;margin:2px 0 0;fl
 }
 @media (prefers-reduced-motion:no-preference) {
   html {scroll-behavior:smooth}
-  .hero .sky img {animation:dawn 1.3s ease-out both}
-  .earth {animation:earth-arrive .75s ease-out}
+  .earth {animation:earth-arrive .48s ease-out}
   .discover svg {animation:lower 2.5s ease-in-out 2}
-  @keyframes dawn {from{opacity:.55}to{opacity:1}}
   @keyframes earth-arrive {from{opacity:0}to{opacity:1}}
   @keyframes lower {50%{transform:translateY(3px)}}
 }

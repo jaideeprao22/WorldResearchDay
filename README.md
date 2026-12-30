@@ -49,4 +49,4 @@ See [LICENSE](LICENSE). The public guide follows the revised founding declaratio
 
 The home page draws a rotating globe with WebGL. Coastlines, urban areas and city locations come from [Natural Earth](https://www.naturalearthdata.com/). Elevations come from [SRTM15+](https://doi.org/10.1029/2019EA000658) by Tozer and colleagues, using the [Generic Mapping Tools 6 arc-minute grid](https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html). The lights and weather are illustrative. The browser loads all textures and media from this site.
 
-The globe and the muted cycling film pause out of view. Reduced motion and data saving keep the still images until a visitor chooses to play the film. A still globe is also available when WebGL is unavailable.
+The globe and the muted cycling film pause out of view. The control for the globe works independently of the ride. Reduced motion draws the globe once. A CSS horizon replaces the globe when data saving is active or WebGL is unavailable.

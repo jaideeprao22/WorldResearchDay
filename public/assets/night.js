@@ -5,7 +5,6 @@
   const control = horizon?.querySelector('.motion');
   const ctx = canvas?.getContext('2d',{alpha:true});
   if (!ctx || !control) return;
-  const sky = horizon.querySelector('picture img');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const connection=navigator.connection;
   const saver=()=>connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
@@ -42,17 +41,21 @@
   }
   const gold=sprite('255,163,81'),amber=sprite('255,217,155',true);
   const blue=sprite('103,158,255'),silver=sprite('195,220,255',true);
-  const ice=sprite('185,207,255'),sun=sprite('255,177,112',true);
-  let w,h,hw,hh,dpr,mobile,dust=[],stars=[],cities=[],sunrise;
+  const ice=sprite('185,207,255');
+  let w,h,hw,hh,dpr,mobile,dust=[],stars=[];
   let visible=true, nearFeature=false, frame=0,previous=0,t=0;
   let surface,requested=false;
-  let quality=1,slowFrames=0;
+  let quality=1,slowFrames=0,lastStars=0;
   function loadEarth() {
-    if(requested || !visible || paused || reduced.matches || saver() || document.hidden) return;
+    if(requested || !visible || document.hidden) return;
+    if(saver()) { horizon.classList.add('quiet-sky');return; }
     requested=true;
-    import('/assets/earth.js').then(({createEarth})=>createEarth(horizon)).then(render=>{
+    import('/assets/earth.js?v=7').then(({createEarth})=>createEarth(horizon)).then(render=>{
+      if(!render) {horizon.classList.add('quiet-sky');return;}
       surface=render;
-    }).catch(()=>{ /* The original night sky stays in place when 3D is unavailable. */ });
+      horizon.classList.remove('quiet-sky');
+      surface(w,h,t,quality);
+    }).catch(()=>horizon.classList.add('quiet-sky'));
   }
   let x=0,y=0,tx=0,ty=0,paused=false;
   try { paused=sessionStorage.getItem('wrd-motion')==='off'; } catch {}
@@ -67,7 +70,7 @@
   function renderSize() {
     w=horizon.clientWidth; h=horizon.clientHeight;
     mobile=w<700;
-    dpr=quality*Math.min(devicePixelRatio||1,mobile?1.5:1.6);
+    dpr=Math.min(devicePixelRatio||1,1.3,1920/w);
     canvas.width=Math.round(w*dpr);
     canvas.height=Math.round(h*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -78,20 +81,14 @@
       pen.setTransform(dpr,0,0,dpr,0,0);
       pen.globalCompositeOperation='lighter';
     }
-    // Match the object-fit crop at every viewport, including a rotated phone.
-    const scale=Math.max(w/1860,sky.clientHeight/845);
-    const pos=getComputedStyle(sky).objectPosition.split(' ').map(n=>parseFloat(n)/100);
-    const project=(a,b)=>[a*scale+(w-1860*scale)*pos[0],
-      b*scale+(sky.clientHeight-845*scale)*pos[1]+h-sky.clientHeight];
-    sunrise=project(1124,467);
     seed=3271;
-    cities=[[594,737],[1243,579],[1495,570],[547,592],[309,597],[731,565],[995,615],[1112,670],[1191,688],[538,693],[1338,561],[1573,597],[183,627],[854,570],[647,593]].map(([a,b])=>[...project(a,b),r()*tau]);
     stars=Array.from({length:mobile?80:260},()=>({u:r(),v:r()*.68,depth:r(),seed:r()*tau}));
-    const count=Math.round(quality*(mobile?520:Math.min(2500,w*1.55)));
+    const count=Math.round(mobile?490:Math.min(1850,w*1.32));
     dust=Array.from({length:count},(_,i)=>({
       side:i%2, phase:r(),speed:.025+.025*r(),depth:r(),delta:normal(),drift:normal(),
       angle:tau*r(),brightness:.12+r()**3*.84,scale:1.4+r()**4*6.7,glint:i%131===0
     }));
+    if(visible) surface?.(w,h,t,quality);
     draw();
   }
   function glow(surface,shape,a,b,size,alpha) {
@@ -102,24 +99,13 @@
     x+=(tx-x)*.055; y+=(ty-y)*.055;
     if(visible) {
       ctx.clearRect(0,0,w,h);
-      const moving=surface?.(w,h,t,quality);
       for(const star of stars) {
         const {u,v,depth,seed}=star;
         const k=.55+.45*Math.sin(t*(.55+depth)+seed);
         const s=2+depth**5*10;
         const a=u*w+depth*(x*19+Math.sin(.17*t+seed)*6);
         const b=v*h+depth*(y*12+Math.cos(.16*t+seed)*6);
-        if(!moving || b<.64*h) glow(ctx,s>9?silver:ice,a,b,s,(.14+.55*k)*(Math.abs(u-.5)<.29?.48:1));
-      }
-      const pulse=.5+.5*Math.sin(.92*t);
-      if(!moving) {
-        glow(ctx,sun,sunrise[0],sunrise[1],mobile?53:86,.19+.23*pulse);
-        glow(ctx,gold,sunrise[0],sunrise[1],(mobile?98:195)+60*pulse,.14+.14*pulse);
-      }
-      if(!moving) for(const [a,b,phase] of cities){
-        const light=Math.pow(.5+.5*Math.sin(t*1.4+phase),3);
-        glow(ctx,amber,a,b,7+light*14,.22+.45*light);
-        glow(ctx,gold,a,b,18+light*25,.13+.23*light);
+        if(b<.64*h) glow(ctx,s>9?silver:ice,a,b,s,(.14+.55*k)*(Math.abs(u-.5)<.29?.48:1));
       }
       // Project two loose streams. Each follows a different gently precessing path in depth.
       const rail=mobile?small:tracks;
@@ -162,17 +148,22 @@
   }
   function tick(now) {
     const elapsed=now-previous;
-    if(elapsed>=(mobile?40:32)){
-      t+=Math.min(.15,elapsed/1000);
+    if(elapsed>=15){
+      t+=Math.min(.085,elapsed/1000);
       previous=now;
-      // Only reduce drawing resolution after sustained slow frames.
-      if(visible && surface && quality===1)
-        slowFrames=Math.max(0,slowFrames+(elapsed>68?1:-1));
-      if(slowFrames>=14) {
-        quality=.76;
-        slowFrames=0;
-        renderSize();
-      } else draw();
+      // The globe follows display refresh. Less frequent star updates save drawing time.
+      if(visible && surface) {
+        if(quality===1) slowFrames=Math.max(0,slowFrames+(elapsed>65?1:-1));
+        if(slowFrames>=16) {
+          quality=.78;
+          slowFrames=0;
+        }
+        surface(w,h,t,quality);
+      }
+      if(now-lastStars>=(mobile?40:32)) {
+        draw();
+        lastStars=now;
+      }
     }
     frame=requestAnimationFrame(tick);
   }
@@ -181,8 +172,8 @@
     control.hidden=reduced.matches||!!saver();
     control.classList.toggle('paused',paused);
     control.setAttribute('aria-label',paused?'Play motion':'Pause motion');
+    loadEarth();
     if(!paused&&!control.hidden&&!document.hidden&&(visible||nearFeature)){
-      loadEarth();
       previous=performance.now();
       frame=requestAnimationFrame(tick);
     }

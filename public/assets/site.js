@@ -224,30 +224,33 @@ if (movie) {
   const toggle=document.querySelector('.movie-control');
   const screenButton=scene.querySelector('.movie-screen');
   const prefersStill=matchMedia('(prefers-reduced-motion: reduce)');
-  const motionControl=document.querySelector('.motion');
   const connection=navigator.connection;
   const savingData=()=>connection?.saveData||['slow-2g','2g'].includes(connection?.effectiveType);
   let onScreen=false, manualPause=false, failed=false;
+  const mayStart=()=>!manualPause&&!prefersStill.matches&&!savingData()&&!document.hidden;
   function playRide() {
-    if(failed) return;
+    if(failed || !movie.paused) return;
+    movie.defaultMuted=movie.muted=movie.playsInline=true;
+    movie.autoplay=mayStart();
     if(!movie.hasAttribute('src')) {
       const compact=matchMedia('(max-width:720px), (pointer:coarse) and (max-height:540px)').matches||savingData()||connection?.effectiveType==='3g';
+      movie.poster=scene.querySelector('img').currentSrc;
       movie.src=compact&&movie.dataset.small?movie.dataset.small:movie.dataset.clip;
     }
-    movie.muted=true;
-    movie.play().catch(()=>{});
+    movie.play().catch(buttonState);
   }
   function buttonState() {
     toggle.classList.toggle('playing',!movie.paused);
     toggle.setAttribute('aria-label',movie.paused?'Play the ride':'Pause the ride');
   }
   function followVisibility() {
+    movie.autoplay=onScreen && mayStart();
     if(!onScreen||document.hidden) movie.pause();
-    else if(!manualPause&&!prefersStill.matches&&!savingData()&&!motionControl?.classList.contains('paused')) playRide();
+    else if(movie.autoplay) playRide();
   }
   toggle.addEventListener('click',()=>{
     manualPause=!movie.paused;
-    if(manualPause) movie.pause();
+    if(manualPause) {movie.autoplay=false;movie.pause();}
     else playRide();
   });
   // The first frame sits underneath. Blend back to it briefly before the native loop.
@@ -294,19 +297,28 @@ if (movie) {
     movie.addEventListener('loadedmetadata',()=>{screenButton.hidden=!movie.webkitSupportsFullscreen;});
     screenButton.addEventListener('click',()=>movie.webkitEnterFullscreen());
   }
-  // The sky control updates its state at the target, before the click bubbles here.
+  // Keep playback independent of the globe. Let the About click start the ride
+  // during the user gesture, and retry once the browser has decoded a frame.
   document.addEventListener('click',event=>{
-    if(!motionControl?.contains(event.target)) return;
-    if(motionControl.classList.contains('paused')) movie.pause();
-    else followVisibility();
+    const link=event.target.closest('a[href]');
+    if(!event.defaultPrevented && link?.hash==='#about' && mayStart()) playRide();
   });
+  movie.addEventListener('canplay',()=>{if(onScreen && mayStart()) playRide();});
   prefersStill.addEventListener?.('change',()=>prefersStill.matches?movie.pause():followVisibility());
   connection?.addEventListener?.('change',()=>savingData()?movie.pause():followVisibility());
   if('IntersectionObserver' in window) {
     new IntersectionObserver(entries=>{
-      onScreen=entries.at(-1).intersectionRatio>=.15;
+      onScreen=entries[entries.length-1].intersectionRatio>=.02;
       followVisibility();
-    },{threshold:[0,.15]}).observe(scene);
+    },{threshold:[0,.02]}).observe(scene);
+  } else {
+    const check=()=>{
+      const box=scene.getBoundingClientRect();
+      onScreen=box.bottom>0 && box.top<innerHeight;
+      followVisibility();
+    };
+    window.addEventListener('scroll',check,{passive:true});
+    check();
   }
   document.addEventListener('visibilitychange',followVisibility);
   toggle.hidden=false;

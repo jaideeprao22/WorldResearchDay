@@ -1,5 +1,6 @@
 // Orthographic Earth with independently moving surface and cloud coordinates.
-// World data and textures are local. The sky picture remains the fallback.
+// Local, compact light density and weather fields. Repeated texture coordinates
+// complete a full turn with no visible cut, including the noise and cloud layer.
 const vertex=`
 attribute vec2 point;
 void main() { gl_Position=vec4(point,0.,1.); }`;
@@ -33,17 +34,28 @@ void main() {
   vec3 color=sky;
   if(limb<1.) {
     vec2 uv=sphereUV(d,radius)+vec2(turn,0.);
-    vec3 terrain=texture2D(ground,uv).rgb;
-    // Add small points of light fixed to the ground, including on high-density screens.
-    float dotLight=texture2D(grain,uv*vec2(122.,61.),-.4).r;
-    float city=max(0.,terrain.r-terrain.b*.82);
-    terrain*=vec3(.91,.88,.92);
-    terrain+=city*(vec3(.18,-.08,-.19)+vec3(1.,.8,.5)*(1.6*dotLight-.97));
-    vec2 weather=sphereUV(d,radius*1.0021)+vec2(turn*1.035-.021,0.);
+    // Density combines coastline and settlements. Detail stays fixed to the rotating terrain.
+    float value=texture2D(ground,uv).r;
+    float land=smoothstep(.03,.16,value);
+    float density=clamp((value-.165)*1.24,0.,1.);
+    vec2 cell=uv*vec2(92.,48.);
+    float spark=texture2D(grain,cell,.15).r;
+    float block=texture2D(grain,cell*.5+vec2(.18,.07)).r;
+    float suburb=texture2D(grain,cell*.25+vec2(.13,.64)).r;
+    float spread=clamp(.8*density+.28*(suburb-.5)+.18*(block-.5),0.,1.);
+    float electricity=density*(.51+.64*block)+smoothstep(.50,.97,spark+spread*.31+(block-.5)*.54)*min(.75,density*6.);
+    vec3 terrain=mix(vec3(.012,.032,.096),vec3(.064,.087,.16),land);
+    terrain+=vec3(1.,.398,.155)*(.635*electricity+.153*density);
+    terrain+=vec3(.83,.81,.69)*pow(max(0.,electricity-.47),1.32)*.61;
+    float phase=turn*(2.*pi);
+    vec2 weather=sphereUV(d,radius*1.0021)+vec2(turn-.021+.003*cos(phase),.003*sin(phase));
+    vec2 flow=texture2D(grain,weather*vec2(4.,2.)).rg-.5;
+    weather+=flow*vec2(.002,.004);
     float cloud=texture2D(clouds,weather).r;
-    float shade=texture2D(clouds,weather+vec2(.00013,-.00083)).r;
+    float shade=texture2D(clouds,weather+vec2(.00033,-.0019)).r;
     float curl=texture2D(clouds,weather*4.+vec2(0.,.14)).r;
-    float lightness=max(0.,cloud+.42*(cloud-shade))*(.77+curl);
+    float fine=texture2D(grain,weather*vec2(36.,18.)).r;
+    float lightness=max(0.,cloud+.52*(cloud-shade))*(.56+curl+.54*fine);
     float bright=exp(height*.008);
     vec3 vapor=mix(vec3(.42,.5,.67),vec3(.95,.73,.62),warmth*bright);
     vec3 planet=terrain*(1.-.5*cloud)+vapor*lightness*(.48+.26*bright);
@@ -116,12 +128,13 @@ export async function createEarth(horizon) {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.uniform1i(uniform(name),unit);
   }
-  const compact=horizon.clientWidth<=720 || gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096 ||
-    navigator.connection?.effectiveType==='3g';
-  await Promise.all([surface(0,'ground',compact?'earth-small':'earth'),surface(1,'clouds','weather')]);
+  await Promise.all([surface(0,'ground','lights'),surface(1,'clouds','clouds')]);
   if (gl.isContextLost() || gl.getError()!==gl.NO_ERROR) return;
   horizon.querySelector('.night').before(canvas);
-  canvas.addEventListener('webglcontextlost',()=>canvas.remove(),{once:true});
+  canvas.addEventListener('webglcontextlost',()=>{
+    canvas.remove();
+    horizon.classList.add('quiet-sky');
+  },{once:true});
   let w=0,h=0,detail=1;
   function size(width,height,quality) {
     w=width;h=height;detail=quality;
@@ -142,7 +155,7 @@ export async function createEarth(horizon) {
   return (width,height,seconds,quality)=>{
     if(!canvas.isConnected || !width || !height) return false;
     if(w!==width || h!==height || detail!==quality) size(width,height,quality);
-    gl.uniform1f(angle,87/360-seconds/400);
+    gl.uniform1f(angle,87/360-(seconds%400)/400);
     gl.drawArrays(gl.TRIANGLES,0,3);
     return true;
   };

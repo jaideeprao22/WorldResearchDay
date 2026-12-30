@@ -246,7 +246,7 @@ try {
   await ride.goto(base+'/#about');
   const movie=ride.locator('.journey video');
   await ride.locator('.journey img').evaluate(img=>img.decode());
-  assert.equal(await ride.locator('canvas.earth').count(),0);
+  assert.equal(await ride.locator('.sky img').count(),0,'No old Earth picture under the globe');
   assert.equal(await movie.getAttribute('src'),null,'Reduced motion keeps the still image');
   await click(ride,'Play the ride');
   await ride.waitForFunction(()=>document.querySelector('video').currentTime>0);
@@ -274,6 +274,7 @@ try {
     await click(ride,'Play motion');
     await ride.waitForTimeout(450);
     assert.notEqual(await angle(),paused);
+    await click(ride,'Pause motion');
     console.log('Earth rotation, pause and resume passed');
   }
   assert.equal(await movie.getAttribute('src'),null,'No movie download at the top of the page');
