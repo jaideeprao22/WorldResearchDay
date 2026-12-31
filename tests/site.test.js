@@ -73,23 +73,23 @@ test('Midnight in India gates the site, posting routes, canonical links, share i
     const r=await read(route);
     assert.equal(r.status,200);
     assert.doesNotMatch(r.body,/Opens on <time/);
-    assert.ok(r.body.includes('https://example.test'+route));
+    assert.ok(r.body.includes('https://worldresearchday.org'+route));
     assert.equal(r.headers.get('x-robots-tag'),null);
     assert.ok(![f.env.ADMIN_PASSWORD,f.env.POSTBASE_PROJECT_ID,f.env.POSTBASE_SERVICE_KEY].some(s=>r.body.includes(s)));
   }
-  assert.match((await read('/robots.txt')).body,/Sitemap: https:\/\/example.test\/sitemap.xml/);
+  assert.match((await read('/robots.txt')).body,/Sitemap: https:\/\/worldresearchday\.org\/sitemap.xml/);
   assert.equal((await read('/sitemap.xml')).body.match(/<loc>/g).length,5);
   assert.equal((await read('/share.jpg')).headers.get('content-type'),'image/jpeg');
   assert.equal((await read('/private')).status,404);
 });
 
-test('The revised declaration is linked, with the corrected example and eight sources',async()=>{
+test('The revised declaration is linked, with the corrected example and ten sources',async()=>{
   const read=browser();
   const home=(await read('/')).body;
   const declaration=(await read('/declaration')).body;
   assert.match(home,/100 medical students in Telangana/);
   assert.doesNotMatch(home,/does teaching students/);
-  assert.equal(declaration.match(/<li id="source-/g).length,8);
+  assert.equal(declaration.match(/<li id="source-/g).length,10);
   for(const source of ['10.5281/zenodo.25782548','10.1186/s13063-021-05984-1','10.7759/cureus.110631','MNR Medical College &amp; Hospital','MBBS, MD Community Medicine','Clinoble Innovations','0009-0003-7421-8280']) assert.ok(declaration.includes(source));
   assert.ok(home.includes("Consider this for the People's Question"));
   assert.ok(home.includes("I agree that my post can be shown publicly on this website"));
@@ -140,7 +140,7 @@ test('Annual archives use the Indian calendar, keeping the December vote availab
   assert.deepEqual(calendar(Date.parse('2026-12-31T18:30:00Z')),{year:2027,season:2026,years:[2027,2026]});
   assert.equal(calendar(Date.parse('2027-12-01T00:00:00+05:30')).season,2027);
   assert.equal(address({SITE_URL:'https://worldresearchday.org/'}),'https://worldresearchday.org');
-  assert.equal(address({VERCEL_PROJECT_PRODUCTION_URL:'example.test'}),'https://example.test');
+  assert.equal(address({VERCEL_PROJECT_PRODUCTION_URL:'example.test'}),'https://worldresearchday.org');
 });
 
 test('Admin preview, signout, session expiry and server checks',async()=>{

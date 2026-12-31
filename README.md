@@ -13,12 +13,11 @@ An independent annual observance founded by Dr. Jaideep Rao M. on 31 December 20
 | `ADMIN_PASSWORD` | A long unique password for the site administrator |
 | `POSTBASE_PROJECT_ID` | The ID of the dedicated Postbase project |
 | `POSTBASE_SERVICE_KEY` | The service role key from that project's API Keys page |
-| `SITE_URL` | Optional public address with https and no path. Vercel's production address is the default. |
 
 4. Mark secrets as sensitive. Do not use an anonymous key. Redeploy after changing settings. A push to `main` starts a production deployment.
 5. Open `/admin` to sign in. **Setup** includes a copy button for the same SQL. **Private preview** opens the home page in the signed-in browser. Requests before 31 December 2026 at 00:00 in India see the opening notice unless the administrator is signed in. The server switches automatically at 18:30 UTC on 30 December 2026. Search-engine rules and the sitemap switch with it.
 
-To use worldresearchday.org later, add the domain under Vercel **Settings → Domains**, follow the DNS records Vercel displays, and set `SITE_URL` to `https://worldresearchday.org`. Redeploy after the domain is verified.
+The canonical site address is https://worldresearchday.org.
 
 ## Looking after the wall
 

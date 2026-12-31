@@ -89,7 +89,7 @@ try {
   assert.ok(!await user.isChecked('[name=nominated]'));
   await user.locator('.take-part summary').first().click();
   assert.ok(await form.isHidden());
-  await user.locator('.ride-caption a').click();
+  await user.locator('.ride-caption a[href="#examples"]').click();
   await user.locator('#examples').waitFor();
   assert.match(await body(user),/100 medical students/);
   await user.locator('#menu').click();

@@ -226,3 +226,13 @@ if(journey) {
     for(const button of journey.querySelectorAll('.movie-actions button'))button.hidden=true;
   });
 }
+
+const citeButton=byId('copy-citation');
+if(citeButton) {
+  citeButton.hidden=false;
+  citeButton.addEventListener('click',async()=>{
+    const line=byId('citation');
+    citeButton.nextElementSibling.textContent=await copyText(line.textContent,line)
+      ? 'Citation copied.' : 'Citation selected. Choose Copy.';
+  });
+}
